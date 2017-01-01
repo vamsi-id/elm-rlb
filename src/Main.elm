@@ -29,11 +29,22 @@ type Page
     | LoginPage
 
 
+authPages : List Page
+authPages =
+    [ AddRunnerPage ]
+
+
 init : Flags -> Navigation.Location -> ( Model, Cmd Msg )
 init flags location =
     let
         page =
             hashToPage location.hash
+
+        loggedIn =
+            flags.token /= Nothing
+
+        ( updatedPage, cmd ) =
+            authRedirect page loggedIn
 
         ( leaderboardInitModel, leaderboardCmd ) =
             LeaderBoard.init
@@ -45,12 +56,12 @@ init flags location =
             Runner.init
 
         initModel =
-            { page = page
+            { page = updatedPage
             , leaderBoard = leaderboardInitModel
             , login = loginInitModel
             , runner = runnerInitModel
             , token = flags.token
-            , loggedIn = (flags.token /= Nothing)
+            , loggedIn = loggedIn
             }
 
         cmds =
@@ -58,6 +69,7 @@ init flags location =
                 [ Cmd.map LeaderBoardMsg leaderboardCmd
                 , Cmd.map LoginMsg loginCmd
                 , Cmd.map RunnerMsg runnerCmd
+                , cmd
                 ]
     in
         ( initModel, cmds )
@@ -83,7 +95,11 @@ update msg model =
             ( { model | page = page }, Navigation.newUrl <| pageToHash page )
 
         ChangePage page ->
-            ( { model | page = page }, Cmd.none )
+            let
+                ( updatedPage, cmd ) =
+                    authRedirect page model.loggedIn
+            in
+                ( { model | page = updatedPage }, cmd )
 
         LeaderBoardMsg msg ->
             let
@@ -135,8 +151,24 @@ update msg model =
                 | loggedIn = False
                 , token = Nothing
               }
-            , deleteToken ()
+            , Cmd.batch
+                [ deleteToken ()
+                , Navigation.modifyUrl <| pageToHash LeaderBoardPage
+                ]
             )
+
+
+authForPage : Page -> Bool -> Bool
+authForPage page loggedIn =
+    loggedIn || not (List.member page authPages)
+
+
+authRedirect : Page -> Bool -> ( Page, Cmd Msg )
+authRedirect page loggedIn =
+    if authForPage page loggedIn then
+        ( page, Cmd.none )
+    else
+        ( LoginPage, Navigation.modifyUrl <| pageToHash LoginPage )
 
 
 
@@ -182,13 +214,21 @@ authHeaderView model =
             [ text "Login" ]
 
 
+addRunnerLinkView : Model -> Html Msg
+addRunnerLinkView { loggedIn } =
+    if loggedIn then
+        a [ onClick (Navigate AddRunnerPage) ] [ text "Add Runner" ]
+    else
+        text ""
+
+
 pageHeader : Model -> Html Msg
 pageHeader model =
     header []
         [ a [ onClick (Navigate LeaderBoardPage) ] [ text "Race Results" ]
         , ul []
             [ li []
-                [ a [ onClick (Navigate AddRunnerPage) ] [ text "Add Runner" ]
+                [ addRunnerLinkView model
                 ]
             ]
         , ul []
