@@ -29,8 +29,8 @@ type Page
     | LoginPage
 
 
-init : Navigation.Location -> ( Model, Cmd Msg )
-init location =
+init : Flags -> Navigation.Location -> ( Model, Cmd Msg )
+init flags location =
     let
         page =
             hashToPage location.hash
@@ -49,8 +49,8 @@ init location =
             , leaderBoard = leaderboardInitModel
             , login = loginInitModel
             , runner = runnerInitModel
-            , token = Nothing
-            , loggedIn = False
+            , token = flags.token
+            , loggedIn = (flags.token /= Nothing)
             }
 
         cmds =
@@ -73,6 +73,7 @@ type Msg
     | LeaderBoardMsg LeaderBoard.Msg
     | LoginMsg Login.Msg
     | RunnerMsg Runner.Msg
+    | Logout
 
 
 update : Msg -> Model -> ( Model, Cmd Msg )
@@ -100,13 +101,24 @@ update msg model =
 
                 loggedIn =
                     token /= Nothing
+
+                saveTokenCmd =
+                    case token of
+                        Just jwt ->
+                            saveToken jwt
+
+                        Nothing ->
+                            Cmd.none
             in
                 ( { model
                     | login = loginModel
                     , token = token
                     , loggedIn = loggedIn
                   }
-                , Cmd.map LoginMsg cmd
+                , Cmd.batch
+                    [ Cmd.map LoginMsg cmd
+                    , saveTokenCmd
+                    ]
                 )
 
         RunnerMsg msg ->
@@ -117,6 +129,14 @@ update msg model =
                 ( { model | runner = runnerModel }
                 , Cmd.map RunnerMsg cmd
                 )
+
+        Logout ->
+            ( { model
+                | loggedIn = False
+                , token = Nothing
+              }
+            , deleteToken ()
+            )
 
 
 
@@ -152,6 +172,16 @@ view model =
             ]
 
 
+authHeaderView : Model -> Html Msg
+authHeaderView model =
+    if model.loggedIn then
+        a [ onClick Logout ]
+            [ text "Logout" ]
+    else
+        a [ onClick (Navigate LoginPage) ]
+            [ text "Login" ]
+
+
 pageHeader : Model -> Html Msg
 pageHeader model =
     header []
@@ -163,7 +193,7 @@ pageHeader model =
             ]
         , ul []
             [ li []
-                [ a [ onClick (Navigate LoginPage) ] [ text "Login" ]
+                [ authHeaderView model
                 ]
             ]
         ]
@@ -234,11 +264,22 @@ locationToMsg location =
         |> ChangePage
 
 
-main : Program Never Model Msg
+type alias Flags =
+    { token : Maybe String
+    }
+
+
+main : Program Flags Model Msg
 main =
-    Navigation.program locationToMsg
+    Navigation.programWithFlags locationToMsg
         { init = init
         , update = update
         , view = view
         , subscriptions = subscriptions
         }
+
+
+port saveToken : String -> Cmd msg
+
+
+port deleteToken : () -> Cmd msg
