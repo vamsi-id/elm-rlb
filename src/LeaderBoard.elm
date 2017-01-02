@@ -138,13 +138,13 @@ runnerDecoder =
     JDP.decode Runner
         |> JDP.required "_id" JD.string
         |> JDP.required "name" JD.string
-        |> JDP.required "location" JDP.string
-        |> JDP.required "age" JDP.int
-        |> JDP.required "bib" JDP.int
+        |> JDP.required "location" JD.string
+        |> JDP.required "age" JD.int
+        |> JDP.required "bib" JD.int
         |> JDP.hardcoded 0
-        |> JDP.required "lastMarkerDistance" JDP.float
-        |> JDP.required "lastMarkerTime" JDP.float
-        |> JDP.required "pace" JDP.float
+        |> JDP.required "lastMarkerDistance" JD.float
+        |> JDP.required "lastMarkerTime" JD.float
+        |> JDP.required "pace" JD.float
 
 
 
